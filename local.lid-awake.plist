@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>local.lid-awake</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/usr/local/libexec/lid-awake</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>LID_AWAKE_SECONDS</key>
+    <string>3600</string>
+    <key>LID_AWAKE_MIN_BATTERY</key>
+    <string>10</string>
+  </dict>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>StandardOutPath</key>
+  <string>/var/log/lid-awake.log</string>
+  <key>StandardErrorPath</key>
+  <string>/var/log/lid-awake.log</string>
+</dict>
+</plist>

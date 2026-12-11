@@ -1,0 +1,79 @@
+#!/bin/bash
+# Keeps the Mac awake in Low Power Mode for a while after the lid closes, then sleeps it.
+set -u
+
+AWAKE_SECONDS=${LID_AWAKE_SECONDS:-3600}
+MIN_BATTERY=${LID_AWAKE_MIN_BATTERY:-10}
+POLL_SECONDS=${LID_AWAKE_POLL_SECONDS:-5}
+STATE_FILE=${LID_AWAKE_STATE_FILE:-/var/db/lid-awake.powermode}
+
+log() { echo "$(date '+%Y-%m-%d %H:%M:%S') $*"; }
+
+lid_closed() { ioreg -r -k AppleClamshellState -d 4 | grep -q '"AppleClamshellState" = Yes'; }
+on_battery() { pmset -g batt | grep -q "'Battery Power'"; }
+battery_percent() { pmset -g batt | grep -Eo '[0-9]+%' | head -1 | tr -d '%'; }
+battery_powermode() {
+  pmset -g custom | awk '/^Battery Power:/{b=1;next} /^AC Power:/{b=0} b&&$1=="powermode"{print $2}'
+}
+
+enter_low_power() {
+  # An existing state file holds the user's own setting; keep it.
+  [ -s "$STATE_FILE" ] || battery_powermode > "$STATE_FILE"
+  pmset -b powermode 1
+}
+
+restore_power_mode() {
+  [ -s "$STATE_FILE" ] && pmset -b powermode "$(cat "$STATE_FILE")"
+  rm -f "$STATE_FILE"
+}
+
+shutdown() {
+  log "stopping: restoring normal lid sleep"
+  restore_power_mode
+  pmset -a disablesleep 0
+  exit 0
+}
+trap shutdown TERM INT
+
+log "starting: awake ${AWAKE_SECONDS}s after lid close, sleep below ${MIN_BATTERY}% battery"
+lid_closed || restore_power_mode
+pmset -a disablesleep 1
+
+# open -> awake (lid closed, timer running) -> expired (lid closed, sleep allowed) -> open
+state=open
+deadline=0
+
+while :; do
+  now=$(date +%s)
+  if lid_closed; then
+    case $state in
+      open)
+        enter_low_power
+        deadline=$((now + AWAKE_SECONDS))
+        state=awake
+        log "lid closed: low power mode on, staying awake until $(/bin/date -r "$deadline" '+%H:%M:%S')"
+        ;;
+      awake)
+        if ! on_battery; then
+          # On AC the timer does not run.
+          deadline=$((now + AWAKE_SECONDS))
+        else
+          pct=$(battery_percent)
+          if [ "$now" -ge "$deadline" ] || [ "${pct:-100}" -lt "$MIN_BATTERY" ]; then
+            log "lid still closed (battery ${pct:-?}%): going to sleep"
+            state=expired
+            pmset -a disablesleep 0
+            pmset sleepnow
+          fi
+        fi
+        ;;
+    esac
+  elif [ "$state" != open ]; then
+    log "lid opened: restoring power mode"
+    restore_power_mode
+    pmset -a disablesleep 1
+    state=open
+  fi
+  sleep "$POLL_SECONDS" &
+  wait $!
+done
