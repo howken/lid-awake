@@ -55,3 +55,8 @@ Tested on a MacBook Pro (Apple silicon) with macOS 27.
 ## License
 
 GPL-3.0, see [LICENSE](LICENSE).
+
+## Kuddfort Studios
+
+This project is part of Kuddfort Studios. The studio overview and the list of all apps is in
+[`gamestudio/docs/apps.md`](https://github.com/howken/gamestudio/blob/main/docs/apps.md).
